@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN" translate="no" class="notranslate">
+<head>
+  <meta name="google" content="notranslate" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nexus & Steam 多游戏模组管理器</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 顶部栏 -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo-dot"></span>
+        <div>
+          <div class="brand-title">Nexus & Steam 模组管理器</div>
+          <div class="brand-sub" id="activeGameSubtitle">尚未选择游戏</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <select id="gameSelect" class="select-input" title="切换当前游戏"></select>
+        <button class="btn btn-secondary" id="btnNewGame">+ 新增游戏</button>
+        <button class="btn btn-secondary" id="btnCheckUpdates">检查更新</button>
+        <button class="btn btn-secondary" id="btnGlobalSettings">全局设置 / AI预设</button>
+        <button hidden class="btn btn-secondary" id="btnSteamDirect" title="使用 Steam App ID 启动一次，不修改游戏设置。请先清空 Steam 中的管理器接管命令。">从 Steam 启动</button>
+        <button class="btn btn-primary" id="btnLaunchGame">▶ 启动游戏</button>
+      </div>
+    </header>
+
+    <!-- 主体三栏布局 -->
+    <div class="workspace">
+      <!-- 左侧导航：子文件夹树 + 游戏导航标签 -->
+      <aside class="sidebar">
+        <nav class="nav-tabs">
+          <button class="nav-tab active" data-tab="mods">📦 模组列表与文件夹</button>
+          <button class="nav-tab" data-tab="addons">🧩 附属 / 汉化处理</button>
+          <button class="nav-tab" data-tab="relations">🔗 依赖关系与模组组</button>
+          <button class="nav-tab" data-tab="presets">🎛️ 版本预设与启动项</button>
+          <button class="nav-tab" data-tab="game-settings">⚙️ 当前游戏独立设置</button>
+          <button class="nav-tab" data-tab="undo">↩️ 操作历史与一键撤销</button>
+          <button class="nav-tab" data-tab="ai">🤖 AI Agent 排障助手</button>
+        </nav>
+
+        <div class="sidebar-section">
+          <div class="section-head">
+            <span>子文件夹分类</span>
+            <button class="btn-mini" id="btnNewFolder" title="新建子文件夹">+</button>
+          </div>
+          <div id="folderTree" class="folder-tree"></div>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="section-head">
+            <span>下载任务与记录</span>
+          </div>
+          <div id="pendingDownloads" class="watcher-feed"></div><div id="watcherFeed" class="watcher-feed"></div>
+        </div>
+      </aside>
+
+      <!-- 中间工作区 -->
+      <main class="main-panel">
+        <!-- 1. 模组列表视图 -->
+        <section id="tab-mods" class="tab-view active">
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <input id="modSearchInput" class="text-input" placeholder="搜索模组名 / 作者 / Nexus 尾号..." />
+              <select id="modFilterSelect" class="select-input">
+                <option value="all">全部模组</option>
+                <option value="enabled">仅已启用</option>
+                <option value="disabled">仅已隔离/禁用</option>
+                <option value="updatable">仅可更新</option>
+                <option value="addon">仅附属/汉化</option>
+                <option value="local">仅本地自制</option>
+              </select>
+            </div>
+            <div class="toolbar-right">
+              <button class="btn btn-secondary" id="btnScanMods">扫描旧文件夹</button>
+              <button class="btn btn-warn" id="btnResetRedownload" title="备份并重新下载，收到新包后替换">识别尾号重下整理</button>
+              <button class="btn btn-primary" id="btnAcquire">按尾号下载 / 特殊安装</button>
+              <button class="btn btn-secondary" id="btnRegister">登记已有模组</button>
+              <button class="btn btn-secondary" id="btnInstallLocal">安装本地压缩包/文件</button>
+              <button class="btn btn-secondary" id="btnApplyNaming">按命名偏好刷新名称</button>
+            </div>
+          </div>
+
+          <div class="game-meta-bar" id="gameMetaBar"></div>
+          <div id="registeredMods" hidden></div>
+
+          <div class="table-wrap">
+            <table class="mod-table">
+              <thead>
+                <tr>
+                  <th style="width:32px"><input type="checkbox" id="checkAllMods" /></th>
+                  <th>启用</th>
+                  <th>模组名称 / 作者</th>
+                  <th>版本（含历史）</th>
+                  <th>Nexus 尾号与页面验证</th>
+                  <th>子文件夹 / 格式</th>
+                  <th>属性标签</th>
+                  <th style="width:260px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="modTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="batch-bar" id="batchBar">
+            <span>已选中 <strong id="selectedCount">0</strong> 个模组：</span>
+            <select id="batchMoveTarget" class="select-input"></select>
+            <button class="btn btn-secondary" id="btnBatchMove">移动到文件夹</button>
+          </div>
+        </section>
+
+        <!-- 2. 附属 / 汉化处理视图 -->
+        <section id="tab-addons" class="tab-view">
+          <div class="panel-header">
+            <div>
+              <h2>附属 / 翻译模组管理</h2>
+              <p class="muted">当某个模组设为另一个模组的翻译或附属版本时，将标为待处理；主模组更新时会按默认规则尝试自动合并，未更新时向你报备。</p>
+            </div>
+          </div>
+          <div id="addonCardsContainer" class="cards-grid"></div>
+        </section>
+
+        <!-- 3. 依赖关系与模组组视图 -->
+        <section id="tab-relations" class="tab-view">
+          <div class="panel-header">
+            <div>
+              <h2>单向依赖与模组组</h2>
+              <p class="muted">支持多层级及交叉单向依赖（例如 A→B、C→B、B→C、C→D、D→无），启用模组时会自动提示并连带启用所依赖的模组。</p>
+            </div>
+          </div>
+          <div class="two-col">
+            <div class="card">
+              <h3>添加单向依赖关系</h3>
+              <div class="form-row">
+                <label>主体模组（谁依赖别人）</label>
+                <select id="depSourceSelect" class="select-input"></select>
+              </div>
+              <div class="form-row">
+                <label>被依赖模组（必须一起存在）</label>
+                <select id="depTargetSelect" class="select-input"></select>
+              </div>
+              <div class="form-row">
+                <label>备注</label>
+                <input id="depNoteInput" class="text-input" placeholder="如：前置框架 / 必须前置" />
+              </div>
+              <button class="btn btn-primary" id="btnAddDep">添加依赖边</button>
+              <hr class="sep" />
+              <h3>当前依赖列表</h3>
+              <div id="depList" class="list-box"></div>
+            </div>
+
+            <div class="card">
+              <h3>模组组（成套启用/管理）</h3>
+              <div class="form-row">
+                <label>组名称</label>
+                <input id="groupNameInput" class="text-input" placeholder="如：星露谷扩展大型包" />
+              </div>
+              <div class="form-row">
+                <label>组内模组（按住 Ctrl 多选）</label>
+                <select id="groupModsSelect" class="select-input" multiple size="6"></select>
+              </div>
+              <button class="btn btn-primary" id="btnSaveGroup">保存模组组</button>
+              <hr class="sep" />
+              <div id="groupList" class="list-box"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. 版本预设与 Steam 启动项视图 -->
+        <section id="tab-presets" class="tab-view">
+          <div class="panel-header">
+            <div>
+              <h2>模组预设（多存档 / 多游戏版本切换）</h2>
+              <p class="muted">为不同存档或不同游戏版本保存独立的模组启停列表、指定模组版本号、Mod API 与启动项。</p>
+            </div>
+            <button class="btn btn-primary" id="btnCreatePresetFromCurrent">+ 将当前状态存为新预设</button>
+          </div>
+          <div class="card steam-box" id="steamLaunchBox"></div>
+          <div id="presetsContainer" class="cards-grid"></div>
+        </section>
+
+        <!-- 5. 当前游戏独立设置视图 -->
+        <section id="tab-game-settings" class="tab-view">
+          <div class="panel-header">
+            <div>
+              <h2>当前游戏独立设置</h2>
+              <p class="muted">每款游戏的目录、解压策略、目标文件格式、命名偏好、ModAPI 与启动项完全独立存储。</p>
+            </div>
+            <button class="btn btn-primary" id="btnSaveGameSettings">保存当前游戏设置</button>
+          </div>
+          <div id="gameSettingsForm" class="settings-grid"></div>
+        </section>
+
+        <!-- 6. 操作历史与一键撤销视图 -->
+        <section id="tab-undo" class="tab-view">
+          <div class="panel-header">
+            <div>
+              <h2>操作历史与一键撤销</h2>
+              <p class="muted">自动合并、更新替换、AI 补全与重下整理前均已完整备份原文件，可勾选单个或多个操作一键恢复。</p>
+            </div>
+            <button class="btn btn-warn" id="btnUndoSelected">一键撤销选中操作</button>
+          </div>
+          <div id="operationsList" class="list-box"></div>
+        </section>
+
+        <!-- 7. AI Agent 排障助手视图 -->
+        <section id="tab-ai" class="tab-view">
+          <div class="panel-header">
+            <div>
+              <h2>AI Agent 排障工作流</h2>
+              <p class="muted" id="activeAiPresetLabel">当前 AI 预设：未加载</p>
+            </div>
+            <div class="quick-prompts">
+              <button class="btn-mini" data-ai-prompt="请检查当前游戏所有已启用模组的依赖项是否完整，有没有缺失前置或疑似冲突。">排查依赖与冲突</button>
+              <button class="btn-mini" data-ai-prompt="请扫描当前游戏附属/汉化模组与主模组的 i18n 字段是否有遗漏，并给出对比结果。">比对汉化遗漏</button>
+              <button class="btn-mini" data-ai-prompt="请帮我阅读可疑模组的 ReadMe 与 manifest.json，整理出正确安装和更新方法。">阅读作者更新说明</button>
+            </div>
+          </div>
+          <div class="ai-chat-wrap">
+            <div id="aiMessages" class="ai-messages"></div>
+            <div class="ai-input-bar">
+              <textarea id="aiQueryInput" rows="3" placeholder="输入问题交给 AI Agent（会自动调用工具读取你本地的模组清单、ReadMe、i18n 差异及 Nexus 信息）..."></textarea>
+              <button class="btn btn-primary" id="btnSendAi">发送执行</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- 模态弹窗 -->
+  <div id="modalOverlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modalTitle">弹窗</h3>
+        <button class="btn-mini" id="modalCloseBtn">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+      <div id="modalFoot" class="modal-foot"></div>
+    </div>
+  </div>
+
+  <script src="/downloads.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

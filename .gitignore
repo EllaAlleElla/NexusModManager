@@ -1,0 +1,7 @@
+global_config.json
+manager_data/
+__pycache__/
+*.py[cod]
+.env*
+.venv/
+*.log
