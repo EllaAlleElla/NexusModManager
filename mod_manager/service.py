@@ -207,7 +207,9 @@ class ModManagerService:
     def _build_steam_launch_hint(game: GameConfig) -> str:
         app_root = Path(__file__).resolve().parent.parent
         launcher_py = app_root / "launch_game.py"
-        return f'pythonw "{launcher_py}" --game-id {game.id} %command%'
+        bundled = app_root / "runtime/pythonw.exe"
+        interpreter = f'"{bundled}" -E -s' if bundled.is_file() else "pythonw"
+        return f'{interpreter} "{launcher_py}" --game-id {game.id} %command%'
 
     @staticmethod
     def _collect_subfolders(game: GameConfig, mods: List[ModEntry]) -> List[str]:

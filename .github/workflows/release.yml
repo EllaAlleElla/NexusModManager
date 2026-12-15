@@ -1,0 +1,50 @@
+name: Windows release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest -v tests_downloads
+      - run: python tests_e2e.py
+      - run: python build_windows.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: NexusModManager-Windows-x64.zip*
+          if-no-files-found: error
+          retention-days: 3
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+      - name: Publish Windows portable build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c NexusModManager-Windows-x64.zip.sha256
+          gh release create "build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" NexusModManager-Windows-x64.zip* \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "NexusModManager · Build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
+            --notes "Windows x64 便携版，内含 Python。下载 NexusModManager-Windows-x64.zip，完整解压后双击 启动Mod管理器.bat。升级前请备份 global_config.json 和 manager_data 文件夹。" --generate-notes
