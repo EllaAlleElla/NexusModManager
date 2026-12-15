@@ -29,12 +29,13 @@ with tempfile.TemporaryDirectory() as tmp:
             if file.suffix in extensions:
                 shutil.copy2(file, root / folder)
     (root / "启动Mod管理器.bat").write_text(
-        '@echo off\ncd /d "%~dp0"\n"runtime\\python.exe" -E -s main.py\nif errorlevel 1 pause\n', encoding="ascii")
+        '@echo off\ncd /d "%~dp0"\n"runtime\\python.exe" -X utf8 -E -s main.py\nif errorlevel 1 pause\n', encoding="ascii")
     for entry in ("main.py", "launch_game.py"):
-        subprocess.run([str(python), "-E", "-s", entry, "--help"], cwd=root, check=True)
-    subprocess.run([str(python), "-E", "-s", "-c",
+        subprocess.run([str(python), "-X", "utf8", "-E", "-s", entry, "--help"], cwd=root, check=True)
+    subprocess.run([str(python), "-X", "utf8", "-E", "-s", "-c",
                     "import tkinter, anthropic, httpx2; tkinter.Tcl(); from mod_manager import picker"],
                    cwd=root, check=True)
     archive = Path(shutil.make_archive(str(src / "NexusModManager-Windows-x64"), "zip", tmp, root.name))
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     archive.with_suffix(".zip.sha256").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
+
